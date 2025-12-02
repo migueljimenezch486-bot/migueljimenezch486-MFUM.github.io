@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Simulador de Caída Libre</title>
+<style>
+    body{font-family:Arial;margin:20px;background:#f3f3f3;}
+    h2{margin-top:30px;}
+    #simContainer{display:flex;gap:20px;}
+    #svgSim{background:white;border:1px solid #ccc;}
+    #graph{background:white;border:1px solid #ccc;}
+    button{padding:6px 12px;margin:6px;}
+    .question{background:white;padding:10px;margin:10px;border-radius:6px;border:1px solid #ddd;}
+    #tiempos{background:white;border:1px solid #ccc;padding:10px;margin:10px 0;}
+</style>
+</head>
+<body>
+
+<h1>Simulador de Caída Libre – Tierra vs Júpiter</h1>
+
+<p><b>Ecuaciones de Caída Libre:</b></p>
+<ul>
+    <li>Posición:  \( y(t) = h - \tfrac{1}{2} g t^2 \)</li>
+    <li>Velocidad: \( v(t) = gt \)</li>
+    <li>Tiempo de caída: \( t = \sqrt{2h/g} \)</li>
+</ul>
+
+<label>Altura inicial (m):</label>
+<input id="altura" type="number" value="100" min="1">
+<label>Planeta:</label>
+<select id="planeta">
+    <option value="tierra">Tierra (g = 9.8 m/s²)</option>
+    <option value="jupiter">Júpiter (g ≈ 24.79 m/s²)</option>
+</select>
+<button onclick="iniciarSim()">Iniciar Simulación</button>
+
+<div id="tiempos">
+    <b>Tiempos de caída según la altura:</b>
+    <p id="tierraT"></p>
+    <p id="jupiterT"></p>
+</div>
+
+<div id="simContainer">
+    <svg id="svgSim" width="300" height="400">
+        <rect x="0" y="0" width="300" height="400" fill="white"/>
+        <circle id="obj" cx="150" cy="50" r="10" fill="red"/>
+    </svg>
+
+    <svg id="graph" width="400" height="400">
+        <rect x="0" y="0" width="400" height="400" fill="white"/>
+        <polyline id="graphLine" fill="none" stroke="blue" stroke-width="2"/>
+    </svg>
+</div>
+
+<h2>Ejercicios Interactivos</h2>
+<div id="quiz"></div>
+<button onclick="calificar()">Calificar</button>
+
+<p id="resultado" style="font-size:20px;font-weight:bold;"></p>
+
+<script>
+// ---------------------- GRAVEDADES -----------------------
+const grav = {
+    tierra: 9.8,
+    jupiter: 24.79
+};
+
+// ---------------------- SIMULACIÓN ------------------------
+let anim=null;
+function iniciarSim(){
+    cancelAnimationFrame(anim);
+
+    const h = parseFloat(document.getElementById('altura').value);
+    const planeta = document.getElementById('planeta').value;
+    const g = grav[planeta];
+
+    // CALCULAR Y MOSTRAR TIEMPOS EN AMBOS PLANETAS
+    const tTierra = Math.sqrt(2*h/grav.tierra).toFixed(2);
+    const tJupiter = Math.sqrt(2*h/grav.jupiter).toFixed(2);
+
+    document.getElementById("tierraT").innerHTML = `⏳ Tiempo en Tierra: <b>${tTierra} s</b>`;
+    document.getElementById("jupiterT").innerHTML = `⏳ Tiempo en Júpiter: <b>${tJupiter} s</b>`;
+
+    const tTotal = Math.sqrt(2*h/g);
+    const svgHeight = 380;
+
+    const graphPoints = [];
+    const obj = document.getElementById("obj");
+    const graphLine = document.getElementById("graphLine");
+    graphLine.setAttribute("points","");
+
+    let t = 0;
+    function step(){
+        t += 0.02;
+        if(t > tTotal) t = tTotal;
+
+        let y = h - 0.5*g*t*t;
+        if(y < 0) y = 0;
+
+        let svgY = 20 + (1 - y/h)*svgHeight;
+        obj.setAttribute("cy", svgY);
+
+        let gx = 20 + (t/tTotal)*360;
+        let gy = 20 + (1 - y/h)*360;
+        graphPoints.push(`${gx},${gy}`);
+        graphLine.setAttribute("points", graphPoints.join(" "));
+
+        if(t < tTotal) anim = requestAnimationFrame(step);
+    }
+    step();
+}
+
+// ---------------------- QUIZ -----------------------------
+const preguntas = [
+    {
+        p:"1. ¿Cuál es la ecuación de posición en caída libre?",
+        o:["y = h - ½gt²","y = gt","y = h + gt"],
+        c:0
+    },
+    {
+        p:"2. ¿Qué variable representa la gravedad?",
+        o:["g","h","t"],
+        c:0
+    },
+    {
+        p:"3. Si aumenta la altura, el tiempo de caída...",
+        o:["Aumenta","Disminuye","No cambia"],
+        c:0
+    },
+    {
+        p:"4. ¿Cuál es la fórmula correcta del tiempo total de caída?",
+        o:["t = √(2h/g)","t = h/g","t = 2gh"],
+        c:0
+    },
+    {
+        p:"5. La velocidad en caída libre aumenta...",
+        o:["Linealmente con t","Exponencialmente","Permanece constante"],
+        c:0
+    },
+    {
+        p:"6. El tiempo de caída depende de...",
+        o:["La altura y la gravedad","La masa del objeto","El color del objeto"],
+        c:0
+    }
+];
+
+function mostrarQuiz(){
+    const div=document.getElementById("quiz");
+    preguntas.forEach((q,i)=>{
+        let html=`<div class="question"><b>${q.p}</b><br>`;
+        q.o.forEach((opt,j)=>{
+            html += `<input type="radio" name="q${i}" value="${j}"> ${opt}<br>`;
+        });
+        html+="</div>";
+        div.innerHTML += html;
+    });
+}
+mostrarQuiz();
+
+function calificar(){
+    let aciertos=0;
+    preguntas.forEach((q,i)=>{
+        const sel = document.querySelector(`input[name="q${i}"]:checked`);
+        if(sel && parseInt(sel.value)==q.c) aciertos++;
+    });
+
+    let r = document.getElementById("resultado");
+    r.innerHTML = `Aciertos: ${aciertos}/6`;
+
+    if(aciertos>=4){
+        alert("🎉 ¡Felicidades! Dominaste el tema de caída libre.");
+    }
+}
+
+</script>
+
+</body>
+</html>
